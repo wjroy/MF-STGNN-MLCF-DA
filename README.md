@@ -1,6 +1,6 @@
 # MF-STGNN and MLCF-DA
 
-MF-STGNN forecasts retaining wall deflection and ground settlement from monitoring histories and daily construction logs. MLCF-DA uses these forecasts to assess deformation severity at individual monitoring nodes and across an excavation profile.
+The multimodal fusion spatiotemporal graph neural network (MF-STGNN) forecasts retaining wall deflection and ground settlement from monitoring histories and daily construction logs. Multilevel cloud-model fusion for deformation assessment (MLCF-DA) uses these forecasts to assess deformation severity at individual monitoring nodes and across an excavation profile.
 
 ## Repository structure
 
