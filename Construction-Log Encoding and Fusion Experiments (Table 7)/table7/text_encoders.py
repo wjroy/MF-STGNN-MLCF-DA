@@ -1,4 +1,4 @@
-"""Frozen text encoders for Table 7 variants D--H using local checkpoints.
+"""Frozen text encoders for Table 7 variants D–G using local checkpoints.
 
 Encode the five ordered strings from ``build_construction_templates`` separately.
 Eq. (10) pools final backbone token states by their masked mean.
@@ -19,9 +19,8 @@ from .variants import VARIANTS
 
 
 _BACKBONES = {
-    "F": ("all-MiniLM-L6-v2", "bert", 6),
-    "G": ("Qwen2.5-1.5B-Instruct", "qwen2", 28),
-    "H": ("Qwen2.5-3B-Instruct", "qwen2", 36),
+    "F": (VARIANTS["F"].encoder, "qwen2", 28),
+    "G": (VARIANTS["G"].encoder, "qwen2", 36),
 }
 
 
@@ -50,11 +49,9 @@ class _FrozenBackboneEncoder:
                 raise ValueError("checkpoint tokenizer requires a pad or EOS token")
             self._tokenizer.pad_token = self._tokenizer.eos_token
         self._tokenizer.padding_side = "right"
-        model_kwargs = {"add_pooling_layer": False} if model_type == "bert" else {}
         model, loading_info = AutoModel.from_pretrained(
             model_path, config=config, local_files_only=True, trust_remote_code=False,
             use_safetensors=True, torch_dtype=dtype, output_loading_info=True,
-            **model_kwargs,
         )
         if loading_info["missing_keys"] or loading_info["mismatched_keys"]:
             raise ValueError(f"{name} checkpoint did not load all backbone weights")
@@ -112,17 +109,15 @@ class _FrozenBackboneEncoder:
 def make_text_encoder(variant: str, model_path: str | Path, *,
                       device: str | torch.device = "cpu"
                       ) -> FrozenGemma3Encoder | _FrozenBackboneEncoder:
-    """Load variant D/E (Gemma), F (MiniLM), G/H (Qwen) from a local directory.
+    """Load Gemma (D/E) or Qwen2.5 (F/G) from a local directory.
 
     D and E share the Gemma 3 1B-IT encoder and use different fusion rules.
     """
-    if not isinstance(variant, str):
-        raise ValueError("variant must be a Table 7 letter A--H")
-    variant = variant.strip().upper()
+    variant = variant.strip().upper() if isinstance(variant, str) else ""
+    if variant not in VARIANTS:
+        raise ValueError("variant must be a Table 7 letter A–G")
     if variant in {"A", "B", "C"}:
         raise ValueError(f"variant {variant} does not use a text encoder")
-    if variant not in {"D", "E", *_BACKBONES}:
-        raise ValueError("variant must be a Table 7 letter A--H")
     path = Path(model_path).expanduser()
     if not path.is_dir():
         raise FileNotFoundError(f"local checkpoint directory does not exist: {path}")

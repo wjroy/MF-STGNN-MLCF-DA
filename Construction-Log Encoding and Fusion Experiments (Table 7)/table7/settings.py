@@ -1,4 +1,4 @@
-"""Shared model and optimizer settings for variants A–H."""
+"""Shared model and optimizer settings for variants A–G."""
 
 from dataclasses import dataclass
 import math

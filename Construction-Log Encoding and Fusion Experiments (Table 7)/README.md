@@ -1,11 +1,11 @@
 # Construction-log encoders and fusion strategies
 
-The Table 7 variants forecast next-day wall deflection and ground settlement from seven days of monitoring. Run the examples from this directory.
+The seven Table 7 configurations (A–G) forecast next-day wall deflection and ground settlement from seven days of monitoring. Variant E is MF-STGNN. Run the examples from this directory.
 
 | Task | Dependencies | Install |
 | --- | --- | --- |
-| Train or evaluate A–C, or D–H with precomputed embeddings | PyTorch ≥1.10.1 | `python -m pip install -r requirements.txt` |
-| Encode construction logs for D–H | PyTorch ≥2.5.1 and Transformers 4.51.0 | `python -m pip install -r requirements-gemma.txt` |
+| Train or evaluate A–C, or D–G with precomputed embeddings | PyTorch ≥1.10.1 | `python -m pip install -r requirements.txt` |
+| Encode construction logs for D–G | PyTorch ≥2.5.1 and Transformers 4.51.0 | `python -m pip install -r requirements-gemma.txt` |
 
 For training or evaluation with PyTorch 1.10.1, use a Python 3.9 environment and run `python -m pip install "torch==1.10.1" -r requirements.txt`.
 
@@ -18,11 +18,10 @@ For training or evaluation with PyTorch 1.10.1, use a Python 3.9 environment and
 | C | Structured features, 47 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
 | D | Gemma 3 1B-IT, 1,152 dimensions | Direct concatenation | 5,767 → 32 → 16 | 5,781 → 32 → 16 |
 | E | Gemma 3 1B-IT, 1,152 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
-| F | all-MiniLM-L6-v2, 384 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
-| G | Qwen2.5-1.5B-Instruct, 1,536 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
-| H | Qwen2.5-3B-Instruct, 2,048 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
+| F | Qwen2.5-1.5B-Instruct, 1,536 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
+| G | Qwen2.5-3B-Instruct, 2,048 dimensions | CS-GAT | 7 → 32 → 16 | 21 → 32 → 16 |
 
-B and D concatenate the five masked origin-day vectors in Table 1 order. Each node's trend MLP takes its seven displacement trend values and the construction vector. Its frequency-band MLP takes its 21 band values and the same vector. C and E–H apply cross-attention after SP-GCN, using one virtual node per construction unit. All variants use the gated forecast head.
+B and D concatenate the five masked origin-day vectors in Table 1 order. Each node's trend MLP takes its seven displacement trend values and the construction vector. Its frequency-band MLP takes its 21 band values and the same vector. C and E–G apply cross-attention after SP-GCN, using one virtual node per construction unit. All variants use the gated forecast head.
 
 ## Default configuration
 
@@ -33,7 +32,7 @@ Shared model and training settings, including the MLP hidden width of 32, are de
 | TDT | Causal trend window 5, state dimension 16, dropout 0.10 |
 | SP-GCN | Two graph layers, state dimension 16, dropout 0.05, geometric kernel scale 0.3, matrix scaling floor 10⁻⁸ |
 | Physical kernel | Initial `theta_a = 1` and `theta_b = 0`, trained jointly with the network |
-| CS-GAT (C, E–H) | Key dimension 128, value dimension 96, attention temperature 2.5, dropout 0.05 |
+| CS-GAT (C, E–G) | Key dimension 128, value dimension 96, attention temperature 2.5, dropout 0.05 |
 | Adam | Batch size 32, initial learning rate 0.0003, weight decay 0.0001, betas (0.9, 0.999), epsilon 10⁻⁸ |
 | Schedule and selection | Cosine decay to zero over 2,000 epochs, with early stopping after 20 epochs without improvement in validation MSE |
 | Repetitions | Seeds 42, 2026, 3407, 0, 1. Training windows are shuffled within the training partition. |
@@ -90,7 +89,7 @@ daily_units, daily_valid = encoder.transform(rows)
 
 For each forecast, select the origin-day entries from `daily_units` (shape `[T, 5, 47]`) and `daily_valid` (shape `[T, 5]`) for both B and C. B flattens the five units into 235 features per monitoring node. C keeps them separate for cross-attention.
 
-**D–H.** Prepare the four-field texts with the fixed templates in Supplementary Note S1. Depth cutoffs are 3, 6, 9 and 12 m; cumulative earthwork cutoffs are 80,000, 160,000, 240,000 and 320,000 m³; temperature cutoffs are 17.9, 24.7, 27.6 and 28.7 °C. Supply the local checkpoint and tokenizer for the selected encoder. Each unit is encoded independently and pooled over its valid tokens.
+**D–G.** Prepare the four-field texts with the fixed templates in Supplementary Note S1. Depth cutoffs are 3, 6, 9 and 12 m; cumulative earthwork cutoffs are 80,000, 160,000, 240,000 and 320,000 m³; temperature cutoffs are 17.9, 24.7, 27.6 and 28.7 °C. Supply the local checkpoint and tokenizer for the selected encoder. Each unit is encoded independently and pooled over its valid tokens.
 
 ```python
 from mf_stgnn import build_construction_templates, default_level_reference
@@ -102,7 +101,7 @@ encoder = make_text_encoder("E", local_encoder_path, device=device)
 daily_units, daily_valid = encoder.encode(texts)
 ```
 
-Supply the preceding daily records needed for the trend fields. Use identical Gemma vectors for D and E on the same dates. Alternatively, supply previously computed features of the dimensions given above.
+Supply the preceding daily records needed for the trend fields. Use identical Gemma vectors for D and E on the same dates. For F and G, pass the same variant letter to `make_text_encoder` and `build_variant` and supply the corresponding Qwen2.5 checkpoint. Precomputed embeddings must match the encoder and feature dimension listed above.
 
 Support-action descriptions and types remain in Value. Installation uses “Support installation is in progress.” as the relative level; `none` and `no support installation` both indicate a day without support work. Missing support fields make the unit unavailable.
 
@@ -114,7 +113,7 @@ Call `ExperimentData.from_days` with the complete consecutive daily sequence: di
 
 The entry point first builds all seven-day/next-day windows, then partitions their chronological target dates in the ratio 5:2:3. For `S = T - 7` windows, training ends at `floor(S / 2)` and validation ends at `floor(7 * S / 10)`; the remaining windows are test examples. Validation and test histories can include preceding dates across a partition boundary. `data.train`, `data.validation` and `data.test` retain the global `origin_rows` and `target_rows`.
 
-Each history uses only measurements available by its forecast origin. Internal gaps are linearly interpolated. A gap extending to the origin takes the last available measurement. A leading gap requires an earlier measurement at the same node. Construction units are selected at the origin. For B and C, fit the numerical feature statistics on training rows and reuse them for validation and testing. The text encoders for D–H remain frozen.
+Each history uses only measurements available by its forecast origin. Internal gaps are linearly interpolated. A gap extending to the origin takes the last available measurement. A leading gap requires an earlier measurement at the same node. Construction units are selected at the origin. For B and C, fit the numerical feature statistics on training rows and reuse them for validation and testing. The text encoders for D–G remain frozen.
 
 Response offsets and population standard deviations are fitted per node to measured entries from the beginning of the sequence through the last training target day. A constant response uses scale 1. Validation and test use these same statistics, available as `data.normalization.offset` and `.scale`.
 

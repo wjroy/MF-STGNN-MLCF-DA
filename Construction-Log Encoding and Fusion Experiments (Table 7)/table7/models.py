@@ -70,7 +70,7 @@ class Table7Model(nn.Module):
     def __init__(self, variant: str):
         super().__init__()
         if variant not in VARIANTS:
-            raise ValueError("variant must be one of A–H")
+            raise ValueError("variant must be one of A–G")
         self.variant = variant
         self.spec = VARIANTS[variant]
         if self.spec.fusion == "concat":
